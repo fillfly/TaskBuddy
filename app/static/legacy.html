@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8f7">
+  <title>TaskBuddy · 经典界面</title>
+  <link rel="stylesheet" href="/static/legacy.css">
+  <script src="/static/legacy.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="侧边信息">
+      <a class="brand" href="/" aria-label="TaskBuddy Lite 首页">
+        <span class="brand-mark">T<span class="brand-dot">.</span></span>
+        <span><strong>TaskBuddy</strong><small>AGENT WORKSPACE</small></span>
+      </a>
+      <div class="side-block">
+        <div class="side-caption">工作台</div>
+        <div class="side-link active"><span class="side-icon">▦</span> 任务执行 <span class="side-current">01</span></div>
+      </div>
+      <div class="side-block side-sessions">
+        <div class="side-caption">会话 <span id="sessionCount">0</span></div>
+        <button class="secondary-button session-new" id="newSessionBtn" type="button">＋ 新建会话</button>
+        <div id="sessionList" class="session-list"><div class="side-muted">读取中…</div></div>
+        <div class="side-note">会话持久化在本地 SQLite；重启后可继续对话，但不会自动执行或批准旧任务。</div>
+      </div>
+      <div class="side-block side-plugins">
+        <div class="side-caption">插件 <span id="pluginCount">0</span></div>
+        <div id="pluginList" class="plugin-list"><div class="side-muted">读取中…</div></div>
+        <button class="secondary-button session-new" id="installTrustedBtn" type="button">安装可信 Echo 插件</button>
+        <div class="side-note">插件在隔离子进程运行；安装与启用分离；禁用后工具立即撤回。</div>
+      </div>
+      <div class="side-block side-data">
+        <div class="side-caption">可用数据源</div>
+        <div id="fileList" class="file-list"><div class="side-muted">读取中…</div></div>
+        <div class="side-note">只读取 <code>workspace/input</code> 下的 CSV、TXT 和 Markdown；每任务最多 5 份文件。</div>
+      </div>
+      <div class="side-bottom">
+        <div class="scope-label"><span class="shield">✓</span> 工作区保护已启用</div>
+        <div class="side-note">未经你明确确认，不会生成或覆盖输出文件。</div>
+        <div class="version">TaskBuddy · 经典视图</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="crumb">Workspace <span class="slash">/</span> <strong>任务执行</strong></div>
+        <div class="service-pill"><span id="serviceDot" class="status-dot"></span><span id="serviceText">正在检查模型…</span></div>
+      </header>
+      <div class="content">
+        <section class="intro">
+          <div class="eyebrow"><span class="tiny-line"></span> YOUR LOCAL AI OPERATOR</div>
+          <h1>把一句话，变成一份<span>真正的交付。</span></h1>
+          <p class="subtitle">读取工作区数据、自动选择工具、生成可审核的结果。你拥有最终保存权。</p>
+        </section>
+
+        <section class="task-card" aria-labelledby="goalHeading">
+          <div class="card-heading">
+            <div>
+              <div class="section-kicker">01 / 任务输入</div>
+              <h2 id="goalHeading">你想让 Agent 完成什么？</h2>
+            </div>
+            <span class="pill-light">CSV 分析 · 多文档总结</span>
+          </div>
+          <label for="taskMode" class="input-label">任务类型</label>
+          <select id="taskMode"><option value="office">CSV 分析 / 多文档总结</option><option value="coding">本地编程（隔离副本 + Diff 审批）</option></select>
+          <div id="modelPanel" class="model-panel">
+            <label class="input-label">模型 Provider</label>
+            <div class="ref-row">
+              <select id="providerSelect"><option value="">（使用现有配置）</option></select>
+              <button class="text-button" id="refreshModelsBtn" type="button">刷新模型目录</button>
+              <button class="text-button" id="testModelBtn" type="button">测试连接</button>
+            </div>
+            <label for="modelSelect" class="input-label">模型</label>
+            <select id="modelSelect"><option value="">（继承现有 LLM_MODEL）</option></select>
+            <div id="modelStatus" class="side-note">选择 Provider 后加载官方模型目录；状态来自真实目录，未验证的模型不标为可用。</div>
+            <details class="model-roles">
+              <summary>按角色覆盖模型（可选，默认全部继承主模型）</summary>
+              <div class="ref-row"><label>Planner</label><select id="rolePlanner" class="role-model"></select></div>
+              <div class="ref-row"><label>Explore</label><select id="roleExplore" class="role-model"></select></div>
+              <div class="ref-row"><label>Implement</label><select id="roleImplement" class="role-model"></select></div>
+              <div class="ref-row"><label>Review</label><select id="roleReview" class="role-model"></select></div>
+              <div class="side-note">角色覆盖只改变模型，不改变工具权限、预算、审批或写集。</div>
+            </details>
+            <div class="composer-actions">
+              <button class="text-button" id="applyModelBtn" type="button">应用到当前会话（影响后续回合）</button>
+            </div>
+          </div>
+          <div id="codingScope" class="hidden">
+            <label for="codingRoot" class="input-label">明确授权的项目绝对路径</label>
+            <input id="codingRoot" type="text" maxlength="500" placeholder="C:\projects\demo" autocomplete="off">
+            <label><input id="codeDisclosure" type="checkbox">我授权读取此项目，并向当前配置的模型发送有限的代码片段。敏感路径将拒绝访问；GitHub 外发需逐次人工批准。</label>
+            <label for="targetTests" class="input-label">固定目标测试（相对路径，逗号分隔，可选）</label>
+            <input id="targetTests" type="text" maxlength="400" placeholder="checks/test_stock.py" autocomplete="off">
+            <label for="regressionTests" class="input-label">固定回归测试（相对路径，逗号分隔，可选）</label>
+            <input id="regressionTests" type="text" maxlength="400" placeholder="checks/test_regression.py" autocomplete="off">
+            <div class="side-note">真实容器执行仅对服务端已授权的可信合成项目开放；其他目录保持 BLOCKED。</div>
+          </div>
+          <label for="goal" class="input-label">任务描述</label>
+          <textarea id="goal" rows="4" maxlength="600" placeholder="例如：读取 sales.csv，按商品统计销量和销售额，并生成 Markdown 报告与 CSV 汇总。">请读取 sales.csv，按商品统计销量和销售额，生成一份销售周报和汇总 CSV，保存前让我确认。</textarea>
+          <div id="sessionBar" class="hidden">
+            <div class="session-current">当前会话：<strong id="sessionTitle">—</strong> <small id="sessionIdShort"></small></div>
+            <label for="refSession" class="input-label">引用历史会话（需先在此会话授权）</label>
+            <div class="ref-row">
+              <select id="refSession"><option value="">不引用</option></select>
+              <button class="text-button" id="grantRefBtn" type="button">授权引用</button>
+              <button class="text-button" id="revokeRefBtn" type="button">撤销</button>
+            </div>
+            <div id="refStatus" class="side-note"></div>
+            <div class="composer-actions">
+              <button class="text-button" id="sendTurnBtn" type="button">在本会话继续发送</button>
+            </div>
+          </div>
+          <div id="conversationPanel" class="hidden">
+            <div class="mini-heading">会话消息 <span id="conversationCount">0 条</span></div>
+            <div id="conversationList" class="conversation-list"></div>
+          </div>
+          <div class="composer-footer">
+            <span class="subtle-hint"><span class="sparkle">✦</span> 报告先预览，批准后才落盘</span>
+            <div class="composer-actions">
+              <button class="text-button" id="exampleBtn" type="button">销售示例</button>
+              <button class="text-button" id="documentExampleBtn" type="button">项目周报示例</button>
+              <button class="primary-button" id="startBtn" type="button"><span>执行分析</span><span class="btn-arrow">↗</span></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="workflow" aria-label="执行流程">
+          <div class="section-headline"><div><span class="section-kicker">02 / 执行路径</span><h2>Agent 如何完成任务</h2></div><span class="hint-chip">3 STEPS</span></div>
+          <div class="flow-steps">
+            <div class="flow-step"><div class="flow-number">01</div><div><strong>理解与检查</strong><small>列出文件并读取所需材料</small></div></div>
+            <span class="step-arrow">→</span>
+            <div class="flow-step"><div class="flow-number">02</div><div><strong>分析与生成</strong><small>精确统计或带来源的总结</small></div></div>
+            <span class="step-arrow">→</span>
+            <div class="flow-step"><div class="flow-number">03</div><div><strong>审核与交付</strong><small>确认后写入并下载</small></div></div>
+          </div>
+        </section>
+
+        <section id="planSection" class="result-card hidden" aria-live="polite">
+          <div class="section-headline result-heading">
+            <div><span class="section-kicker">04 / 多 Agent 计划</span><h2>任务树与并行执行</h2></div>
+            <span id="planBadge" class="run-badge">未创建</span>
+          </div>
+          <p id="planHelp" class="run-help">复杂目标会先拆分为可并行步骤，经你批准后由多个子 Agent 执行。</p>
+          <p id="deliveryHelp" class="run-help">交付阶段：未开始（计划完成 ≠ 代码已写回）</p>
+          <div class="composer-actions">
+            <button class="secondary-button" id="autoPlanBtn" type="button">主 Agent 自主规划</button>
+            <button class="secondary-button" id="createPlanBtn" type="button">生成计划草稿</button>
+            <label class="input-label" for="planModeSelect" style="margin:0 6px 0 12px">模式</label>
+            <select id="planModeSelect" style="max-width:150px">
+              <option value="plan">Plan（只读）</option>
+              <option value="build">Build（可写）</option>
+            </select>
+            <button class="secondary-button" id="applyPlanModeBtn" type="button">切换模式</button>
+            <button class="secondary-button" id="approvePlanBtn" type="button">批准计划</button>
+            <button class="secondary-button" id="runPlanBtn" type="button">执行就绪步骤</button>
+            <button class="secondary-button" id="integratePlanBtn" type="button">整合候选补丁</button>
+            <button class="text-button" id="pausePlanBtn" type="button">暂停</button>
+            <button class="text-button" id="resumePlanBtn" type="button">恢复</button>
+            <button class="text-button" id="cancelPlanBtn" type="button">取消</button>
+          </div>
+          <div id="planTree" class="plan-tree"></div>
+          <div class="mini-heading">子 Agent 运行 <span id="planAgentCount">0</span></div>
+          <div id="planAgents" class="plan-agents"></div>
+          <details class="markdown-detail"><summary>候选检查点与整合 Diff <span>⌄</span></summary><pre id="planCheckpoints"></pre></details>
+          <details class="markdown-detail"><summary>计划事件与修订历史 <span>⌄</span></summary><pre id="planEvents"></pre></details>
+        </section>
+
+        <section id="runSection" class="result-card hidden" aria-live="polite">
+          <div class="section-headline result-heading">
+            <div><span class="section-kicker">03 / 任务结果</span><h2 id="runTitle">执行中</h2></div>
+            <span id="runBadge" class="run-badge">运行中</span>
+          </div>
+          <p id="runHelp" class="run-help">正在等待 Agent 调用工具…</p>
+          <div id="runError" class="run-error hidden" role="alert"></div>
+          <div class="result-columns">
+            <div class="result-left">
+              <div class="mini-heading">工具执行记录 <span id="eventCount">0 条</span></div>
+              <div id="eventList" class="event-list"><div class="empty-placeholder">日志将在这里显示</div></div>
+              <div id="githubPanel" class="hidden">
+                <div class="mini-heading">GitHub 方案调查 <span id="githubState">未发起</span></div>
+                <div class="side-note">仅在你批准精确字段后才发起只读检索；外部内容是不可信数据，不会自动执行。</div>
+                <label for="ghRepo" class="input-label">仓库 owner/repo</label>
+                <input id="ghRepo" type="text" maxlength="140" placeholder="urllib3/urllib3" autocomplete="off">
+                <label for="ghQuery" class="input-label">检索词（最多 240 字符）</label>
+                <input id="ghQuery" type="text" maxlength="240" placeholder="retry redirect loop" autocomplete="off">
+                <label for="ghVersion" class="input-label">本地依赖版本</label>
+                <input id="ghVersion" type="text" maxlength="40" placeholder="1.26.0" autocomplete="off">
+                <button class="secondary-button" id="githubSearchBtn" type="button">批准并执行只读检索</button>
+                <pre id="githubResult"></pre>
+              </div>
+            </div>
+            <div id="previewPanel" class="preview-panel hidden">
+              <div class="mini-heading">分析预览 <span id="previewState">尚未写入磁盘</span></div>
+              <div id="intelPanel" class="hidden">
+                <div class="mini-heading">项目结构 / Git / 信任级别 <span id="intelState"></span></div>
+                <div id="intelBody" class="intel-body"></div>
+                <button class="text-button" id="intelBtn" type="button">读取项目结构</button>
+                <pre id="intelResult"></pre>
+              </div>
+              <div id="metricGrid" class="metric-grid"></div>
+              <div id="salesTable" class="table-scroll"><table class="summary-table"><thead><tr><th>商品</th><th>销量</th><th>销售额</th></tr></thead><tbody id="summaryBody"></tbody></table></div>
+              <details class="markdown-detail"><summary>查看 Markdown 报告草稿 <span>⌄</span></summary><pre id="markdownPreview"></pre></details>
+              <div id="gitPanel" class="hidden">
+                <div class="mini-heading">Git 工作区状态</div>
+                <pre id="gitResult"></pre>
+              </div>
+              <div class="mini-heading">待保存文件与完整变更</div>
+              <div id="fileChanges"></div>
+            </div>
+          </div>
+          <div id="approvalBar" class="approval-bar hidden">
+            <div><strong>草稿已准备好</strong><small>这一步不会自动写入任何文件，需要你确认。</small></div>
+            <div class="approval-actions"><button class="secondary-button" id="rejectBtn" type="button">放弃草稿</button><button class="primary-button" id="approveBtn" type="button">确认保存文件 <span>↗</span></button></div>
+          </div>
+          <div id="downloadBar" class="download-bar hidden">
+            <span class="download-success">✓ 已保存到 workspace/output</span>
+            <div class="download-links"><a id="reportLink" href="#">↓ report.md</a><a id="csvLink" href="#">↓ summary.csv</a></div>
+          </div>
+        </section>
+        <div class="footer-note">TaskBuddy Lite · 本机演示 · API 工具结果可能包含样例数据并发送至你配置的模型服务。请勿放入敏感资料。</div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

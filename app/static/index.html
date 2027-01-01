@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1017">
+  <title>TaskBuddy · Agent Workspace</title>
+  <script>
+    /* Desktop mode: the launcher injects window.__taskbuddyInstanceToken
+       before any application code runs. A small retry covers the first paint
+       racing the after-start callback; browser mode never has a token. */
+    window.taskbuddyInstanceToken = function () {
+      return window.__taskbuddyInstanceToken || "";
+    };
+  </script>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell context-collapsed" id="appShell">
+    <!-- Left: workspaces + sessions -->
+    <aside class="sidebar" id="sidebar" aria-label="工作区与会话">
+      <div class="sidebar-head">
+        <a class="brand" href="/" aria-label="TaskBuddy 工作台">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h8a3 3 0 0 1 3 3V15"/><path d="M4 5.5v9h8"/><circle cx="14" cy="6" r="2.2"/></svg>
+          </span>
+          <span class="brand-text"><strong>TaskBuddy</strong><small>LOCAL AGENT WORKSPACE</small></span>
+        </a>
+        <button class="icon-button" id="collapseSidebarBtn" type="button" aria-label="收起侧边栏" title="收起侧边栏 (Ctrl+B)">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.5 2.5v11"/></svg>
+        </button>
+      </div>
+
+      <button class="new-session-button" id="newSessionBtn" type="button">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3v10M3 8h10"/></svg>
+        <span>新会话</span><kbd>Ctrl N</kbd>
+      </button>
+
+      <nav class="side-nav" aria-label="工作台导航">
+        <button class="side-nav-item" id="openWorkspaceBtn" type="button">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 2h4.5A1.5 1.5 0 0 1 14 6.5v5A1.5 1.5 0 0 1 12.5 13h-9A1.5 1.5 0 0 1 2 11.5Z"/></svg>
+          <span>打开 Workspace</span>
+        </button>
+        <button class="side-nav-item" id="searchSessionsBtn" type="button">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="7" cy="7" r="4.4"/><path d="m10.3 10.3 3 3"/></svg>
+          <span>搜索会话</span>
+        </button>
+      </nav>
+
+      <div class="workspace-section">
+        <div class="section-label">
+          <span>WORKSPACES</span>
+          <span class="section-count" id="workspaceCount">0</span>
+        </div>
+        <div class="search-field hidden" id="sessionSearchWrap">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="7" cy="7" r="4.4"/><path d="m10.3 10.3 3 3"/></svg>
+          <input id="sessionSearch" type="search" placeholder="搜索会话名称…" autocomplete="off" aria-label="搜索会话">
+          <button class="icon-button small" id="closeSearchBtn" type="button" aria-label="关闭搜索">×</button>
+        </div>
+        <div class="workspace-list" id="workspaceList" role="tree" aria-label="工作区">
+          <div class="side-muted">读取工作区…</div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="footer-row" id="pluginsBtn" type="button" data-panel="plugins">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M6 2.5h4l1 2h2v7h-2l-1 2H6l-1-2H3v-7h2Z"/><circle cx="8" cy="8" r="1.6"/></svg>
+          <span>插件</span><span class="footer-badge" id="pluginCount">0</span>
+        </button>
+        <button class="footer-row" id="settingsBtn" type="button" data-panel="settings">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="2.2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M12.2 3.8l-1.1 1.1M4.9 11.1l-1.1 1.1"/></svg>
+          <span>设置</span><span class="footer-badge" id="themeBadge">深色</span>
+        </button>
+        <div class="scope-status" id="scopeStatus" title="本地工作区保护">
+          <span class="status-dot" id="serviceDot"></span><span id="serviceText">正在连接本地服务…</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center: conversation -->
+    <main class="main" id="mainPane">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-button mobile-only" id="openSidebarBtn" type="button" aria-label="打开侧边栏">
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
+          </button>
+          <div class="session-heading">
+            <div class="session-title-row">
+              <h1 id="sessionTitle">新会话</h1>
+              <button class="icon-button small hidden" id="renameSessionBtn" type="button" aria-label="重命名会话" title="重命名">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10.5 2.5 13.5 5.5 5 14H2v-3Z"/></svg>
+              </button>
+              <span class="run-state-chip hidden" id="sessionRunChip"></span>
+            </div>
+            <div class="session-subline">
+              <button class="workspace-chip" id="workspaceChip" type="button" title="切换 Workspace">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 2h4.5A1.5 1.5 0 0 1 14 6.5v5A1.5 1.5 0 0 1 12.5 13h-9A1.5 1.5 0 0 1 2 11.5Z"/></svg>
+                <span id="workspaceChipText">尚未选择工作区</span>
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m4 6 4 4 4-4"/></svg>
+              </button>
+              <span class="meta-sep">·</span>
+              <span class="meta-text" id="sessionMeta">空白会话</span>
+            </div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button class="mode-button" id="planModeToggle" type="button" aria-pressed="false" title="切换 Plan / Build 模式">
+            <span class="mode-glyph" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 13V6.5L8 2l5 4.5V13"/><path d="M6 13V9h4v4"/></svg>
+            </span>
+            <span id="planModeText">Plan</span>
+          </button>
+          <button class="icon-button" id="toggleContextBtn" type="button" aria-label="显示上下文面板" aria-pressed="false" title="Plan / Files / Diff / Logs">
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M10 2.5v11"/></svg>
+            <span class="context-attention hidden" id="contextAttention" aria-hidden="true"></span>
+          </button>
+          <span class="local-badge" title="仅监听本机 127.0.0.1">LOCAL</span>
+        </div>
+      </header>
+
+      <section class="conversation" id="conversation" aria-live="polite">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5h20M6 16h13M6 22.5h8"/><path d="M24 18.5c-2.2 0-4 1.8-4 4s1.8 4 4 4 4-1.8 4-4-1.8-4-4-4Z" stroke-width="1.3"/></svg>
+          </div>
+          <h2>从一个项目开始</h2>
+          <p>选择工作区，描述你想做的修改。确认差异后，改动才会写回项目。</p>
+          <div class="starter-grid" id="starterGrid">
+            <button class="starter-card" type="button" data-goal="请先读取项目结构，说明当前代码的主要模块和风险，不要修改任何文件。">
+              <span class="starter-icon">⌘</span><span><strong>了解当前项目</strong><small>查看模块结构和依赖关系</small></span>
+            </button>
+            <button class="starter-card" type="button" data-goal="请检查当前项目中一个可复现的缺陷，先说明定位过程，不要修改任何文件。">
+              <span class="starter-icon">⌕</span><span><strong>排查一个问题</strong><small>定位问题并说明复现步骤</small></span>
+            </button>
+            <button class="starter-card" type="button" data-goal="请读取 workspace/input 中的材料，总结关键结论，保存前让我确认。">
+              <span class="starter-icon">▤</span><span><strong>总结本地材料</strong><small>读取文档并生成可审核报告</small></span>
+            </button>
+          </div>
+        </div>
+        <div class="message-list hidden" id="messageList"></div>
+      </section>
+
+      <section class="composer-zone" id="composerZone">
+        <div class="composer-notice hidden" id="composerNotice" role="status"></div>
+        <form class="composer" id="composerForm" autocomplete="off">
+          <label class="sr-only" for="composerInput">描述你的任务</label>
+          <textarea id="composerInput" rows="3" maxlength="2000" placeholder="描述你的任务…  Enter 发送，Shift+Enter 换行"></textarea>
+          <div class="composer-bar">
+            <div class="composer-left">
+              <button class="composer-pill" id="attachBtn" type="button" title="添加 Workspace 文件引用" aria-label="添加文件引用">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3v10M3 8h10"/></svg>
+              </button>
+              <button class="composer-pill" id="composerModeBtn" type="button" title="切换 Plan / Build">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 13V6.5L8 2l5 4.5V13"/><path d="M6 13V9h4v4"/></svg>
+                <span id="composerModeText">Plan</span>
+              </button>
+              <button class="composer-pill model-pill" id="modelPill" type="button" aria-haspopup="menu" aria-expanded="false" title="选择模型">
+                <span class="model-dot" id="modelDot"></span>
+                <span id="modelPillText">继承配置</span>
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m4 6 4 4 4-4"/></svg>
+              </button>
+              <span class="permission-hint" id="permissionHint" title="当前工具与写入权限">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2 13 4v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4Z"/><path d="m5.8 8 1.5 1.5 3-3"/></svg>
+                <span>写入需审批</span>
+              </span>
+            </div>
+            <div class="composer-right">
+              <button class="stop-button hidden" id="stopBtn" type="button">
+                <span class="stop-square" aria-hidden="true"></span>停止
+              </button>
+              <button class="send-button" id="sendBtn" type="submit" aria-label="发送消息" title="发送 (Enter)">
+                <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.8 7.2 8 3l4.2 4.2"/></svg>
+              </button>
+            </div>
+          </div>
+        </form>
+        <div class="composer-foot">
+          <span id="composerFootText">本地执行 · 文件写入需人工批准 · GitHub 外发需逐次授权</span>
+          <button class="text-link" id="advancedToggle" type="button" aria-expanded="false" aria-controls="advancedDrawer">高级设置</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Advanced settings drawer: sibling of main so it never squeezes the conversation -->
+    <div class="drawer-backdrop hidden" id="advancedBackdrop"></div>
+    <aside class="side-drawer hidden" id="advancedDrawer" role="dialog" aria-modal="false" aria-labelledby="advancedTitle">
+      <div class="drawer-head">
+        <div>
+          <div class="panel-kicker">ADVANCED</div>
+          <h2 id="advancedTitle">高级设置</h2>
+        </div>
+        <button class="icon-button small" id="closeAdvancedBtn" type="button" aria-label="关闭高级设置">×</button>
+      </div>
+      <div class="drawer-body">
+        <p class="panel-note">更改配置只影响后续任务。关闭面板会保留输入框中的内容。</p>
+        <div class="advanced-grid">
+          <div class="field">
+            <label for="codingRoot">Workspace 绝对路径</label>
+            <div class="field-row">
+              <input id="codingRoot" type="text" maxlength="500" placeholder="C:\projects\demo" autocomplete="off">
+              <button class="secondary-button" id="applyWorkspaceBtn" type="button">应用</button>
+            </div>
+            <small>编程会话必须明确授权目录；只读取规范相对路径，拒绝敏感文件与链接。</small>
+          </div>
+          <div class="field">
+            <label for="targetTests">目标测试（相对路径，逗号分隔）</label>
+            <input id="targetTests" type="text" maxlength="400" placeholder="tests/test_target.py" autocomplete="off">
+            <label for="regressionTests">回归测试</label>
+            <input id="regressionTests" type="text" maxlength="400" placeholder="tests/test_regression.py" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="refSession">引用历史会话</label>
+            <div class="field-row">
+              <select id="refSession"><option value="">不引用</option></select>
+              <button class="secondary-button" id="grantRefBtn" type="button">授权</button>
+              <button class="secondary-button" id="revokeRefBtn" type="button">撤销</button>
+            </div>
+            <small id="refStatus">尚未授权引用任何其他会话。</small>
+          </div>
+          <div class="field">
+            <label for="providerSelect">Provider</label>
+            <div class="field-row">
+              <select id="providerSelect"><option value="">（使用现有配置）</option></select>
+              <button class="secondary-button" id="refreshModelsBtn" type="button">刷新目录</button>
+              <button class="secondary-button" id="testModelBtn" type="button">测试连接</button>
+            </div>
+            <label for="modelSelect">模型</label>
+            <select id="modelSelect" disabled><option value="">（选择 Provider 后可选模型）</option></select>
+            <small id="modelStatus">选择 Provider 后加载官方模型目录。</small>
+          </div>
+          <div class="field wide">
+            <label>按角色覆盖模型（只改变模型，不改变工具权限）</label>
+            <div class="role-grid">
+              <label>Planner<select id="rolePlanner" class="role-model"></select></label>
+              <label>Explore<select id="roleExplore" class="role-model"></select></label>
+              <label>Implement<select id="roleImplement" class="role-model"></select></label>
+              <label>Review<select id="roleReview" class="role-model"></select></label>
+            </div>
+            <div class="field-row end">
+              <button class="secondary-button" id="applyModelBtn" type="button">应用模型到当前会话</button>
+            </div>
+          </div>
+        </div>
+        <label class="consent-line">
+          <input type="checkbox" id="codeDisclosure">
+          我授权读取此 Workspace，并向当前模型发送完成本轮所需的有限代码片段。
+        </label>
+        <div class="field">
+          <label>手动规划</label>
+          <div class="field-row plan-row">
+            <button class="secondary-button" id="autoPlanBtn" type="button">主 Agent 自主规划</button>
+            <small>先检查步骤和文件范围，批准后再执行计划。</small>
+          </div>
+        </div>
+        <div class="section-label inside">测试执行环境</div>
+        <pre id="advancedExecution" class="log-block">读取中…</pre>
+      </div>
+    </aside>
+
+    <!-- Settings drawer: independent from context tabs -->
+    <aside class="side-drawer hidden" id="settingsDrawer" role="dialog" aria-modal="false" aria-labelledby="settingsTitle">
+      <div class="drawer-head">
+        <div>
+          <div class="panel-kicker">SETTINGS</div>
+          <h2 id="settingsTitle">设置</h2>
+        </div>
+        <button class="icon-button small" id="closeSettingsBtn" type="button" aria-label="关闭设置">×</button>
+      </div>
+      <div class="drawer-body">
+        <div class="settings-group">
+          <div class="settings-row"><span>主题</span>
+            <div class="segmented" id="themeSelect" role="group" aria-label="主题">
+              <button type="button" data-theme-value="dark">深色</button>
+              <button type="button" data-theme-value="light">浅色</button>
+            </div>
+          </div>
+          <div class="settings-row"><span>当前 Provider</span><span id="settingsProvider">—</span></div>
+          <div class="settings-row"><span>当前模型</span><span id="settingsModel">—</span></div>
+          <div class="settings-row"><span>执行环境</span><span id="settingsExecution">读取中…</span></div>
+          <div class="settings-row"><span>会话数据库</span><span id="settingsStore">本地 SQLite</span></div>
+        </div>
+        <div class="section-label inside">API 凭据</div>
+        <p class="panel-note">保存多套 Provider 凭据并一键切换。密钥只写入本机数据目录，界面与接口都不会回显完整 Key。</p>
+        <div id="credentialList" class="credential-list">
+          <div class="panel-empty small">读取凭据…</div>
+        </div>
+        <div class="credential-form" id="credentialForm">
+          <div class="credential-form-head">
+            <span id="credentialFormTitle">添加凭据</span>
+            <button class="icon-button small hidden" id="credentialCancelEdit" type="button" aria-label="取消编辑">×</button>
+          </div>
+          <label class="sr-only" for="credLabel">名称</label>
+          <input id="credLabel" type="text" maxlength="60" placeholder="名称，例如：工作账号" autocomplete="off">
+          <div class="field-row">
+            <label class="sr-only" for="credProvider">Provider</label>
+            <select id="credProvider"></select>
+            <label class="sr-only" for="credModel">默认模型</label>
+            <input id="credModel" type="text" maxlength="120" placeholder="默认模型（可选）" autocomplete="off">
+          </div>
+          <label class="sr-only" for="credKey">API Key</label>
+          <input id="credKey" type="password" maxlength="400" placeholder="API Key" autocomplete="new-password" spellcheck="false">
+          <label class="sr-only" for="credBaseUrl">Base URL</label>
+          <input id="credBaseUrl" type="text" maxlength="300" placeholder="自定义接口地址（留空使用 OpenCode Go）" autocomplete="off">
+          <div class="field-row end">
+            <button class="secondary-button compact" id="credSaveBtn" type="button">保存</button>
+          </div>
+          <p class="panel-note" id="credStatus"></p>
+        </div>
+
+        <div class="section-label inside">安全边界</div>
+        <ul class="security-list">
+          <li>文件写入只发生在人工批准之后。</li>
+          <li>Plan 模式为只读；Build 模式仍受写作用域约束。</li>
+          <li>真实容器测试仅在操作员三重门禁同时满足时启用。</li>
+          <li>宿主 Shell 不向浏览器或模型开放。</li>
+        </ul>
+        <a class="text-link" href="/legacy" target="_blank" rel="noopener">打开经典界面（回退）</a>
+      </div>
+    </aside>
+
+    <!-- Plugins drawer -->
+    <aside class="side-drawer hidden" id="pluginsDrawer" role="dialog" aria-modal="false" aria-labelledby="pluginsTitle">
+      <div class="drawer-head">
+        <div>
+          <div class="panel-kicker">PLUGINS</div>
+          <h2 id="pluginsTitle">插件</h2>
+        </div>
+        <button class="icon-button small" id="closePluginsBtn" type="button" aria-label="关闭插件面板">×</button>
+      </div>
+      <div class="drawer-body">
+        <p class="panel-note">插件在隔离子进程运行；安装、启用与权限批准分离，禁用后工具立即撤回。</p>
+        <div id="pluginList" class="plugin-list"></div>
+        <button class="secondary-button" id="installTrustedBtn" type="button">安装可信 Echo 插件</button>
+      </div>
+    </aside>
+
+    <!-- Right: context panels -->
+    <aside class="context-panel" id="contextPanel" aria-label="上下文面板">
+      <div class="context-head">
+        <div class="context-tabs" role="tablist" aria-label="上下文视图">
+          <button class="context-tab active" data-tab="plan" role="tab" aria-selected="true" type="button">计划</button>
+          <button class="context-tab" data-tab="files" role="tab" aria-selected="false" type="button">文件</button>
+          <button class="context-tab" data-tab="diff" role="tab" aria-selected="false" type="button">Diff</button>
+          <button class="context-tab" data-tab="logs" role="tab" aria-selected="false" type="button">日志</button>
+        </div>
+        <button class="icon-button small" id="closeContextBtn" type="button" aria-label="收起上下文面板">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m6 4 4 4-4 4"/></svg>
+        </button>
+      </div>
+      <div class="context-body">
+        <section class="context-view" id="view-plan" role="tabpanel">
+          <div class="panel-empty" id="planEmpty">
+            <div class="panel-empty-icon">◇</div>
+            <strong>尚无执行计划</strong>
+            <p>从输入框的高级设置生成计划，检查并批准后开始执行。</p>
+          </div>
+          <div id="planContent" class="hidden">
+            <div class="plan-summary">
+              <div class="panel-kicker">PLAN / TODO <span id="planBadge" class="run-badge">未创建</span></div>
+              <p class="plan-goal" id="planGoal"></p>
+              <p class="panel-note" id="deliveryHelp"></p>
+              <div class="panel-actions">
+                <button class="secondary-button compact" id="autoPlanBtn" type="button">自主规划</button>
+                <button class="secondary-button compact" id="approvePlanBtn" type="button">批准</button>
+                <button class="secondary-button compact" id="runPlanBtn" type="button">执行就绪步骤</button>
+                <button class="secondary-button compact" id="integratePlanBtn" type="button">整合补丁</button>
+                <button class="text-button compact" id="pausePlanBtn" type="button">暂停</button>
+                <button class="text-button compact" id="resumePlanBtn" type="button">恢复</button>
+                <button class="text-button compact" id="cancelPlanBtn" type="button">取消</button>
+              </div>
+              <p class="panel-note" id="planHelp"></p>
+            </div>
+            <div class="section-label inside">步骤 <span id="planStepCount">0</span></div>
+            <div id="planTree" class="plan-tree"></div>
+            <div class="section-label inside">子 Agent 运行 <span id="planAgentCount">0</span></div>
+            <div id="planAgents" class="plan-agents"></div>
+            <details class="disclosure"><summary>计划事件与修订</summary><pre id="planEvents"></pre></details>
+          </div>
+        </section>
+
+        <section class="context-view hidden" id="view-files" role="tabpanel">
+          <div class="file-toolbar">
+            <button class="icon-button small" id="fileUpBtn" type="button" aria-label="返回上级目录">↑</button>
+            <span class="file-root" id="fileRoot">尚未选择 Workspace</span>
+            <button class="icon-button small" id="fileRefreshBtn" type="button" aria-label="刷新文件">⟳</button>
+          </div>
+          <div id="fileTree" class="file-tree"><div class="panel-empty small">打开一个 Workspace 后可浏览文件。</div></div>
+          <div id="filePreview" class="file-preview hidden">
+            <div class="file-preview-head">
+              <span id="filePreviewPath"></span>
+              <button class="icon-button small" id="closeFilePreviewBtn" type="button" aria-label="关闭预览">×</button>
+            </div>
+            <pre id="filePreviewBody"></pre>
+          </div>
+        </section>
+
+        <section class="context-view hidden" id="view-diff" role="tabpanel">
+          <div class="panel-empty" id="diffEmpty">
+            <div class="panel-empty-icon">±</div>
+            <strong>没有待审 Diff</strong>
+            <p>修改保存在隔离副本中。你可以在这里检查差异和冲突，再决定是否写回。</p>
+          </div>
+          <div id="diffContent" class="hidden">
+            <div class="panel-kicker">DIFF / REVIEW <span id="diffBadge" class="run-badge">待审批</span></div>
+            <p class="panel-note" id="diffSummary"></p>
+            <div id="diffFiles" class="diff-files"></div>
+            <pre id="diffBody" class="diff-body"></pre>
+            <div class="approval-row" id="diffApprovalRow">
+              <button class="secondary-button" id="rejectDiffBtn" type="button">拒绝</button>
+              <button class="primary-button" id="approveDiffBtn" type="button">批准并写回</button>
+            </div>
+            <p class="panel-note danger hidden" id="diffConflict"></p>
+          </div>
+        </section>
+
+        <section class="context-view hidden" id="view-logs" role="tabpanel">
+          <div class="panel-kicker">ACTIVITY / TESTS</div>
+          <div class="log-filters" id="logFilters">
+            <button class="filter-chip active" data-filter="all" type="button">全部</button>
+            <button class="filter-chip" data-filter="tool" type="button">工具</button>
+            <button class="filter-chip" data-filter="error" type="button">错误</button>
+          </div>
+          <div id="logList" class="log-list"><div class="panel-empty small">Agent 事件将在这里显示。</div></div>
+          <div class="section-label inside">测试与验证</div>
+          <pre id="verificationBlock" class="log-block">尚无验证记录。</pre>
+          <div class="section-label inside">Git / Workspace</div>
+          <pre id="gitBlock" class="log-block">尚未读取。</pre>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Model menu (anchored to composer) -->
+  <div class="popover hidden" id="modelMenu" role="menu" aria-label="模型与模式">
+    <div class="popover-section-label">模型</div>
+    <div id="modelMenuList" class="popover-list"><div class="side-muted">读取模型目录…</div></div>
+    <div class="popover-divider"></div>
+    <div class="popover-section-label">推理等级</div>
+    <button class="popover-row" type="button" disabled><span>High</span><span class="tag">默认</span></button>
+    <div class="popover-divider"></div>
+    <button class="popover-row" id="modelSettingsLink" type="button"><span>模型与角色设置…</span><span>›</span></button>
+  </div>
+
+  <!-- Workspace picker -->
+  <div class="popover hidden" id="workspaceMenu" role="dialog" aria-label="选择 Workspace">
+    <div class="popover-section-label">当前 Workspace</div>
+    <div id="workspaceMenuCurrent" class="workspace-current">尚未选择</div>
+    <label class="popover-field" for="workspacePathInput">打开本地目录</label>
+    <input id="workspacePathInput" type="text" placeholder="C:\projects\demo" autocomplete="off">
+    <div class="popover-actions">
+      <button class="secondary-button compact" id="workspaceCancelBtn" type="button">取消</button>
+      <button class="primary-button compact" id="workspaceOpenBtn" type="button">打开</button>
+    </div>
+    <p class="panel-note">只浏览规范相对路径；敏感文件、隐藏目录、链接与二进制文件会被拒绝。</p>
+  </div>
+
+  <!-- Rename dialog -->
+  <div class="modal-backdrop hidden" id="renameDialog">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="renameTitle">
+      <h2 id="renameTitle">重命名会话</h2>
+      <label class="sr-only" for="renameInput">会话标题</label>
+      <input id="renameInput" type="text" maxlength="120" autocomplete="off">
+      <div class="modal-actions">
+        <button class="secondary-button" id="renameCancelBtn" type="button">取消</button>
+        <button class="primary-button" id="renameSaveBtn" type="button">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add file reference dialog -->
+  <div class="modal-backdrop hidden" id="attachDialog">
+    <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="attachTitle">
+      <h2 id="attachTitle">添加 Workspace 引用</h2>
+      <p class="panel-note">选择文件后会把规范相对路径插入当前消息；Agent 仍需用工具真实读取，引用本身不代表文件内容。</p>
+      <div id="attachTree" class="file-tree"></div>
+      <div class="modal-actions">
+        <button class="secondary-button" id="closeAttachBtn" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+</body>
+</html>

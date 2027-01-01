@@ -1,0 +1,42 @@
+# Local configuration and user data
+.env
+.env.*
+!.env.example
+credentials.json
+credentials.json.*
+desktop_window.json
+desktop-migration.json
+/workspace/
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.bak
+*.pem
+*.key
+
+# Development and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.test-tmp*/
+.coverage*
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+.venv*/
+venv/
+.desktop*-venv/
+build/
+dist/
+*.zip
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local notes, experiments and repository snapshots
+/.local/
+/validation/
+/eval-repos/
